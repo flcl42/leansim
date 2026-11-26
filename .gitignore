@@ -14,3 +14,7 @@ topology.gml
 /.venv/
 __pycache__/
 *.pyc
+
+# fastsim build output
+/fastsim/**/bin/
+/fastsim/**/obj/

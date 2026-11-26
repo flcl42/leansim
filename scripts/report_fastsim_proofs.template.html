@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof propagation: SEACAST and TARTAN</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #1f2933; --muted: #5f6b7a; --line: #e3e7ec; --soft: #f6f8fa; --page: #ffffff; --card: #ffffff;
+  --accent: #0072B2; --good: #009E73; --good-bg: #f1faf6; --warn: #E69F00; --warn-bg: #fdf8ea; --best-bg: #eef7f2;
+  --grid: #e8ebef;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ink: #f0efec; --muted: #b5b3aa; --line: #34363a; --soft: #222326; --page: #1a1a19; --card: #1f1f1e;
+    --accent: #56B4E9; --good-bg: #17261f; --warn-bg: #2a2516; --best-bg: #1c2a22; --grid: #2e3033;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #f0efec; --muted: #b5b3aa; --line: #34363a; --soft: #222326; --page: #1a1a19; --card: #1f1f1e;
+  --accent: #56B4E9; --good-bg: #17261f; --warn-bg: #2a2516; --best-bg: #1c2a22; --grid: #2e3033;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: 940px; margin: 0 auto; padding: 44px 16px 90px; }
+h1 { font-size: 32px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+h2 { font-size: 23px; margin: 52px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+h3 { font-size: 18px; margin: 28px 0 8px; }
+.sub { color: var(--muted); margin: 0 0 26px; }
+a { color: var(--accent); }
+code { font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+.summary { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 18px 0 6px; }
+@media (max-width: 640px) { .tiles { grid-template-columns: 1fr; } }
+.tile { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--card); }
+.tile .big { font-size: 25px; font-weight: 650; }
+.tile .big span { color: var(--muted); font-weight: 500; font-size: 17px; }
+.tile .what { color: var(--muted); font-size: 14px; }
+.finding { border-left: 4px solid var(--good); background: var(--good-bg); padding: 10px 16px; margin: 16px 0; border-radius: 0 8px 8px 0; }
+.finding.note { border-left-color: var(--warn); background: var(--warn-bg); }
+figure { margin: 22px 0; padding: 16px 16px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
+.chart-title { font-weight: 600; font-size: 15px; margin: 0 0 6px; }
+svg.chart { display: block; width: 100%; height: auto; }
+svg .grid { stroke: var(--grid); stroke-width: 1; }
+svg .tick { fill: var(--muted); font-size: 12px; }
+svg .cat { fill: var(--ink); font-size: 13.5px; }
+svg .cat.new, svg .lab.new { font-weight: 700; }
+svg .val, svg .lab { fill: var(--ink); font-size: 12.5px; }
+svg .line { fill: none; stroke-width: 2; }
+svg .dot { stroke: var(--card); stroke-width: 2; }
+svg rect.s1, svg circle.s1, .sw.s1 { fill: var(--s1); background: var(--s1); } svg path.s1 { stroke: var(--s1); }
+svg rect.s2, svg circle.s2, .sw.s2 { fill: var(--s2); background: var(--s2); } svg path.s2 { stroke: var(--s2); }
+svg rect.s3, svg circle.s3, .sw.s3 { fill: var(--s3); background: var(--s3); } svg path.s3 { stroke: var(--s3); }
+svg rect.s4, svg circle.s4, .sw.s4 { fill: var(--s4); background: var(--s4); } svg path.s4 { stroke: var(--s4); }
+svg rect.s5, svg circle.s5, .sw.s5 { fill: var(--s5); background: var(--s5); } svg path.s5 { stroke: var(--s5); }
+svg rect.s6, svg circle.s6, .sw.s6 { fill: var(--s6); background: var(--s6); } svg path.s6 { stroke: var(--s6); }
+[data-tip] { cursor: default; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--ink); margin: 4px 0 8px; }
+.legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14px; }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 13px; }
+tr.grp td { background: var(--soft); font-weight: 600; }
+tr.best td { background: var(--best-bg); }
+.tag { font-size: 11px; font-weight: 700; color: var(--page); background: var(--ink); border-radius: 4px; padding: 0 5px; margin-left: 4px; vertical-align: 1px; }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--page); font-size: 13px; padding: 5px 9px; border-radius: 6px; display: none; z-index: 9; max-width: 320px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Propagating committee proofs: SEACAST and TARTAN join the comparison</h1>
+<p class="sub">Fork of leansim, branch <code>seacast-tartan</code> · 25 November 2026 · the scenario of the
+<a href="proof-propagation-report.html">four-strategy report</a> (16 committees on 3,713 hosts), re-run in fastsim with two new contestants</p>
+
+<div class="summary">
+<p><b>Summary.</b> Every proof of every committee has to reach every host. The original report compared four ways of
+spreading 200 kB proofs under Shadow: announce and pull, the whole proof on GossipSub, signed pieces on GossipSub, and
+pieces on Waggle. This report adds two: <b>SEACAST</b> (informed diffusion, the EIP-8411 line of work) and <b>TARTAN</b>
+(striped, receiver-driven dissemination). Shadow with real rust-libp2p nodes does not fit a workstation at 3,713 hosts,
+so all six strategies ran in fastsim, a packet-level simulator, on the report's network built from leansim's own data.
+<b>{{BEST}}</b> had the lowest 95th percentile with four proofs per committee.</p>
+<div class="tiles">
+  <div class="tile"><div class="big">{{B95}} → {{T95}} <span>s</span></div><div class="what">until 95% of hosts hold a proof of every committee</div></div>
+  <div class="tile"><div class="big">{{BLAST}} → {{TLAST}} <span>s</span></div><div class="what">until the last host does</div></div>
+  <div class="tile"><div class="big">{{BMB}} → {{TMB}} <span>MB</span></div><div class="what">written per host for the 64 proofs</div></div>
+</div>
+<p class="sub" style="margin:6px 0 0">Baseline: the whole proof on GossipSub at the mesh-8 setting; best: {{BEST}}. Four proofs per committee, mean
+of two seeds, proof traffic only, lossless network, all in fastsim.</p>
+</div>
+
+<figure>
+<div class="chart-title">Seconds until 95% of hosts hold a proof for every committee, four proofs per committee</div>
+{{HERO}}
+<figcaption>fastsim, 3,713 hosts, 64 proofs of 200,000 bytes released at the same instant, mean of seeds 42 and 43.
+GossipSub at mesh 4/8/12. Pieces on GossipSub (mesh 3/4/6) are left out: fewer than 95% of hosts were ready by the end
+of the 20 s after the release (table). New contestants in bold.{{SINGLE}}</figcaption>
+</figure>
+
+<h2>1. What is simulated, and how it relates to the original report</h2>
+<p><b>Same scenario.</b> 3,713 hosts placed in the report's 16 countries with its counts of supernodes and regular nodes;
+671 supernodes at 1,000/1,000 Mbit/s and 3,042 regular hosts at 50 up / 100 down; validators per host drawn from the
+report's histogram; country-to-country latency from <code>data/country_latencies.json</code>, no jitter, no loss.
+16 committees with 1, 2 or 4 producers each (validator-weighted, nested rosters); every producer releases its own
+200,000-byte proof at the same instant. Ready: a host holds a complete proof of every committee (its own counts).
+MB: bytes written to transport streams per host, averaged over hosts.</p>
+<p><b>Different simulator.</b> leansim runs real rust-libp2p nodes under Shadow; fastsim models QUIC (CUBIC, pacing,
+quinn's 10-packet initial window), FIFO uplinks and CoDel downlinks at packet level and re-implements each strategy
+(<code>fastsim/</code>). Shadow's routing over its random host graph is approximated by the shortest country path of up to
+three edges. The peer graph is random with about 33 connections per host (leansim: 62,156 connections, 33.5 per host).
+Section 4 compares fastsim with Shadow for the four original strategies; read the cross-strategy ranking from
+fastsim's numbers, not by mixing the two simulators.</p>
+
+<h2>2. The six strategies</h2>
+<p><b>Announce and pull</b>, <b>whole proof on GossipSub</b>, <b>pieces on GossipSub</b> (64 pieces of 3,125 B, each with
+its 192-byte Merkle path and the 2,400-byte root signature) and <b>pieces on Waggle</b> (64 pieces, signature only while
+the peer may lack it, push to two peers for 250 ms, inventories every 50 ms, rarest-first requests, 550 ms timeout after which the peer is asked last) are
+as described in the <a href="proof-propagation-report.html">original report</a>.</p>
+<p><b>SEACAST</b> (<a href="https://notes.ethereum.org/@cskiraly/seacast">Csaba Kiraly</a>, spec v0.10.2). The proof is
+Reed–Solomon coded into 13 data and 13 parity chunks of 15.4 kB, each with a Merkle proof; any 13 rebuild it. A host
+forwards a new chunk to up to two mesh peers that are not known to hold it (six on a fast uplink), offers it to the
+other mesh peers, and asks for missing chunks one announcer at a time. HAVE bitmaps acknowledge every chunk; a window of
+132 ms of uplink bounds what is in flight, rarest chunk first; offers to non-mesh peers are paced. Mesh of 8 on the
+peer graph. The root signature rides on the first chunk a peer may lack.</p>
+<p><b>TARTAN</b> (designed in the <code>invent-better-networking</code> study). The proof is Reed–Solomon coded as above
+and chunk <i>i</i> belongs to stripe <i>i</i> mod 8. A host receives every stripe but relays only its <i>duty</i>
+stripe, a hash of its node id; for each other stripe it has exactly one <i>partner</i> among that stripe's relays,
+matched by round-trip time, which is its parent for that stripe and its child for its own, on one connection. The
+sender of every chunk to every host is therefore fixed before the chunk exists: pushes arrive once, without bitmaps or
+requests. Relays of a stripe flood it on a two-out backbone (late feeders are pruned); uplinks are paced at 85%, receivers
+grant rates, a host pulls only when its parent has gone silent, and eager parity (10 chunks) covers a slow parent.
+TARTAN builds its own connections: about 15 per host (28,066 in all, against 64,620 in the shared peer graph).</p>
+
+<h2>3. Results with one, two and four proofs per committee</h2>
+<figure>
+<div class="chart-title">95th-percentile host ready (s)</div>
+{{LEGEND}}
+{{LINES_P95}}
+<figcaption>Mean of two seeds. Pieces on GossipSub were run with four proofs per committee only (table).</figcaption>
+</figure>
+<figure>
+<div class="chart-title">MB written per host</div>
+{{LEGEND}}
+{{LINES_MB}}
+<figcaption>Mean of two seeds. One copy of every proof is 3.20, 6.40 and 12.80 MB per host.</figcaption>
+</figure>
+<div class="scroll"><table>
+<thead><tr><th>Strategy</th><th>Median host (s)</th><th>95th-percentile host (s)</th><th>Last host (s)</th><th>Ready by 4 s (of 3,713)</th><th>MB per host</th><th>× one copy</th></tr></thead>
+<tbody>
+{{TABLES}}
+</tbody></table></div>
+<p class="sub">Each cell is seed 42 / seed 43, fastsim. The shaded row has the lowest 95th percentile of its group.
+"not all" means a host was still missing a committee's proof when the run ended.{{SINGLE}}</p>
+
+<div class="finding"><b>TARTAN</b> had the lowest 95th percentile with four proofs per committee ({{T_TAR}} s, against
+{{T_WAG}} s for Waggle, {{T_SEA}} s for SEACAST and {{T_AP}} s for announce and pull) and its last host was ready after
+{{L_TAR}} s. It wrote {{MB_TAR}} MB per host, against {{MB_AP}} for announce and pull, {{MB_WAG}} for Waggle and
+{{MB_SEA}} for SEACAST. With one proof per committee its 95th percentile was {{T1_TAR}} s (Waggle {{T1_WAG}} s,
+SEACAST {{T1_SEA}} s). Waggle's four-proof number is a weakness of fastsim's Waggle model (section 4): under Shadow,
+Waggle reached 95% of hosts in 3.10 s. That is still slower than TARTAN's {{T_TAR}} s, but it comes from another
+simulator. With one and two proofs per committee, TARTAN is ahead of Waggle in either simulator's numbers.</div>
+
+<h2>4. How close fastsim is to Shadow</h2>
+<p>The four original strategies ran in both simulators on the same scenario. Mean of two seeds, Shadow → fastsim.</p>
+<div class="scroll"><table>
+<thead><tr><th>Strategy</th><th>Proofs per committee</th><th>Median host (s)</th><th>95th percentile (s)</th><th>MB per host</th></tr></thead>
+<tbody>
+{{CALIB}}
+</tbody></table></div>
+<div class="finding note"><b>Where the simulators differ.</b> Announce and pull lands close to Shadow in time and bytes. Waggle does too with
+one and two proofs per committee (95th percentile 1.85 → 1.66 s and 2.10 → 2.54 s), but not with four: fastsim's Waggle
+needs 6.63 s against Shadow's 3.10 s and writes 40.1 MB against 23.2. With 64 proofs at once, the 50 Mbit/s uplinks queue
+for longer than the 550 ms request timeout, so hosts ask a second peer for the same piece and both copies arrive. That
+traffic slows everything else. Shadow's Waggle evidently avoids most of it, so read fastsim's four-proof Waggle cell as
+a lower bound for Waggle, not a measurement of it.
+The whole proof on GossipSub is slower in fastsim and writes far fewer bytes: fastsim's GossipSub hands a 200 kB forward to
+the stream only within a 256 KiB multiplexer window, so IDONTWANT can still cancel queued copies, while rust-libp2p
+commits them at once. That makes fastsim's GossipSub cheaper than Shadow's, which only flatters the baseline. Up to
+0.4% of GossipSub deliveries never arrived in fastsim; with one proof per committee that left one host of 3,713
+without a committee's proof in seed 42. Pieces on GossipSub does worse in fastsim than in Shadow: only 72–73% of
+deliveries completed within 20 s, so its 95th percentile is never reached (Shadow: 11.13 s). It was the slowest
+strategy in both simulators, so this gap does not change the ranking.</div>
+
+<h2>5. Bytes per strategy</h2>
+<figure>
+<div class="chart-title">Bytes written per host as a multiple of one copy, four proofs per committee</div>
+{{COPIES_BAR}}
+<figcaption>One copy of each of the 64 proofs is 12.80 MB per host. Mean of two seeds, fastsim.</figcaption>
+</figure>
+<p>Announce and pull fetches every proof once and sits just above one copy. TARTAN's excess is the coded parity it
+pushes eagerly and the backbone copies on each relay's own stripe; SEACAST's is its code rate plus pushes and
+offers that cross; Waggle's is pieces pushed to hosts that already held them, inventories, requests and, here, repeat requests answered twice (section 4).</p>
+
+<h2>6. Conclusion</h2>
+<p>{{RANKING}} Waggle's four-proof place comes from fastsim's Waggle model, which is about twice as slow as Shadow's
+there (section 4). With Shadow's 3.10 s, Waggle would rank second after TARTAN.</p>
+<p><b>What this does not show.</b> No Byzantine hosts, churn, loss or other traffic; TARTAN's relation set-up is built
+once before the release; and both new strategies were run in fastsim only. The next step is to implement the two
+strategies as leansim node behaviours and repeat these cells under Shadow.</p>
+
+<h2>Appendix: settings and data</h2>
+<pre><code># build, test, run one cell, then the report
+cd fastsim && dotnet build Netsim.slnx -c Release && dotnet test Netsim.slnx -c Release
+fastsim/src/Netsim/bin/Release/net11.0/Netsim.exe proofs --leansim . --strategy tartan --copies 4 --seed 42 --init-cwnd 10 --out runs.jsonl
+python -I scripts/report_fastsim_proofs.py runs.jsonl leansim-html/reports
+# strategies: announce_pull gossipsub pieces waggle seacast tartan ; --mesh 4,8,12 | 3,4,6 ; --copies 1 2 4 ; --seed 42 43</code></pre>
+<p>The {{RUNS}} runs behind this page are in <a href="proof-propagation-seacast-tartan-data.json">proof-propagation-seacast-tartan-data.json</a>;
+the Shadow numbers of the original report are in <a href="proof-propagation-data.json">proof-propagation-data.json</a>.</p>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+const tip = document.getElementById('tip');
+document.addEventListener('pointermove', e => {
+  const t = e.target.closest('[data-tip]');
+  if (!t) { tip.style.display = 'none'; return; }
+  tip.textContent = t.getAttribute('data-tip');
+  tip.style.display = 'block';
+  const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+});
+</script>
+</body>
+</html>

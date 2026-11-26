@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Netsim/Netsim.csproj" />
+    <Project Path="src/PqHandshake/PqHandshake.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Netsim.Tests/Netsim.Tests.csproj" />
+  </Folder>
+</Solution>
